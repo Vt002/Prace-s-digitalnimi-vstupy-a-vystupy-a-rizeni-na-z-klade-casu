@@ -143,14 +143,14 @@ Proč nemůžeme přímo na GPIO pin mikrokontroléru (s limitem $12\text{ mA}$)
 
 ## Další úlohy jsou specializovány pro určitý typ hardwaru
 
-[pro PLC](PLC/ulohy_PLC.md)
+[pro PLC](ulohy_PLC.md)
 
 > :key: **PLC**
 >
 > Programovatelný logický automat
 > Programovatelný logický automat. Online. In: Wikipedia: the free encyclopedia. San Francisco (CA): Wikimedia Foundation, 2024, 23. 2. 2024 v 09:19. Dostupné z: https://cs.wikipedia.org/wiki/Programovateln%C3%BD_logick%C3%BD_automat. [cit. 2024-12-28].
 
-[pro MCU](MCU/ulohy_MCU.md)
+[pro MCU](ulohy_MCU.md)
 
 > :key: **MCU**
 >

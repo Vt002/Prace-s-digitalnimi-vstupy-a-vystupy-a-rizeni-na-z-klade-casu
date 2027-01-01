@@ -480,5 +480,189 @@ Proč vyžaduje převod teploty v senzoru DS18B20 při maximálním rozlišení 
 *Vaše odpověď:*
 `...`
 
+---
+
+### 7. Lokální webový server na mikrokontroléru (Raspberry Pi Pico W / Pico 2 W)
+
+*Časová dotace: 30–35 minut | :star2: Bonusová výzva pro pokročilé studenty*
+
+V této úloze proměníte mikrokontrolér Raspberry Pi Pico W (nebo Pico 2 W) v samostatný vestavný HTTP webový server. Komunikace probíhá přímo v lokální síti LAN v režimu **Peer-to-Peer** (webový prohlížeč v PC nebo mobilu komunikuje napřímo s IP adresou mikrokontroléru, bez zprostředkovatele či cloudu).
+
+#### Zadání úlohy:
+1. Zapojte digitální senzor prostředí po sběrnici I2C a indikační akční člen (LED diodu).
+2. Vytvořte ve standardním jazyce **MicroPython** jednoduchý a spolehlivý webový server.
+3. Server po připojení klienta vrátí HTML stránku s aktuálními údaji ze senzoru (teplota a tlak/vlhkost) a ovládacími tlačítky pro sepnutí a rozepnutí světla.
+4. Připravte se na **formativní obhajobu** – vysvětlete svými slovy pomocí odborných pojmů, jak zařízení funguje, jak probíhá síťová výměna a jaké jsou limity tohoto řešení.
+
+#### Průvodce realizací (Krok za krokem):
+
+##### Krok 1: Zapojení hardwaru
+Propojte moduly s deskou Raspberry Pi Pico W podle následující tabulky:
+
+
+
+
+
+
+| Komponenta | Vývod modulu | Pin na Pico W | Označení na desce | Popis funkce |
+| :--- | :--- | :--- | :--- | :--- |
+| **Senzor BMP280** *(teplota, tlak)* / **BME280** *(+ vlhkost)* | `VCC` | Pin 36 | `3V3 (OUT)` | Napájení 3,3 V |
+| | `GND` | Pin 38 | `GND` | Společná zem |
+| | `SDA` | Pin 6 | `GP4` | Datová linka sběrnice I2C0 |
+| | `SCL` | Pin 7 | `GP5` | Hodinová linka sběrnice I2C0 |
+| **Světlo / Indikace** *(výstup)* | Anoda LED (+) | Pin 20 | `GP15` | Spínaný digitální výstup (přes rezistor 220–330 $\Omega$) |
+| | Katoda LED (-) | Pin 23 / libovolný | `GND` | Zem LED diody |
+
+> :information_source: **Vysvětlení k ovládání reálného světla:**
+> Výstupní GPIO pin mikrokontroléru snese maximální proud přibližně 16 mA při 3,3 V, což stačí pouze na malou indikační LED diodu. Pokud chcete spínat reálné osvětlení (např. 12V LED pásek nebo 230V lampičku), připojuje se pin `GP15` na řídicí vstup `IN` tranzistorového spínače nebo **reléového modulu s optočlenem**. Relé zajistí galvanické oddělení a bezpečně sepne potřebný výkon.
+
+##### Krok 2: Příprava knihovny senzoru v MicroPythonu
+Pro měření senzorem BMP280 využijte standardní ověřenou knihovnu `bmp280.py` (např. oficiální balíček `micropython-bmp280` dostupný v Thonny přes *Nástroje -> Spravovat balíčky*, případně uložte soubor `bmp280.py` do kořene souborového systému na Pico W).
+
+##### Krok 3: Zdrojový kód webového serveru (`main.py`)
+Nahrajte do mikrokontroléru následující program:
+
+```python
+import network
+import socket
+import time
+from machine import Pin, I2C
+from bmp280 import BMP280  # Standardní ověřená knihovna pro BMP280
+
+# 1. Konfigurace Wi-Fi
+SSID = "Vase_WiFi_Nazev"
+PASSWORD = "Vase_Heslo"
+
+# 2. Inicializace hardware
+led = Pin(15, Pin.OUT)
+led.value(0)  # Výchozí stav: vypnuto
+
+# Inicializace sběrnice I2C0 (SDA=GP4, SCL=GP5)
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+try:
+    sensor = BMP280(i2c)
+    print("Senzor BMP280 uspesne nalezen.")
+except Exception as e:
+    print("Chyba inicializace BMP280:", e)
+    sensor = None
+
+# 3. Připojení k lokální síti
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect(SSID, PASSWORD)
+
+print("Pripojuji k Wi-Fi...", end="")
+while not wlan.isconnected():
+    time.sleep(0.5)
+    print(".", end="")
+
+ip_adresa = wlan.ifconfig()[0]
+print("\nPripojeno! Otevri v prohlizeci adresu: http://" + ip_adresa)
+
+# 4. Spuštění TCP socketu pro HTTP server
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(('', 80))  # Standardní HTTP port 80
+s.listen(5)
+
+# 5. Hlavní obslužná smyčka web serveru
+while True:
+    conn, addr = s.accept()
+    # Přečtení příchozího HTTP požadavku
+    request = conn.recv(1024).decode('utf-8')
+    
+    # Zpracování URL parametrů z GET požadavku
+    if "GET /?svetlo=on" in request:
+        led.value(1)
+    elif "GET /?svetlo=off" in request:
+        led.value(0)
+
+    # Načtení dat ze senzoru
+    if sensor:
+        teplota = round(sensor.temperature, 1)
+        tlak = round(sensor.pressure / 100, 1)  # Převod Pa na hPa
+    else:
+        teplota = "--"
+        tlak = "--"
+
+    stav_svetla = "ZAPNUTO" if led.value() == 1 else "VYPNUTO"
+
+    # Sestavení HTML odpovědi
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pico W IoT Server</title>
+    <style>
+        body {{ font-family: Arial, sans-serif; text-align: center; margin-top: 40px; background: #f0f2f5; }}
+        .card {{ background: white; padding: 25px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }}
+        .btn {{ display: inline-block; padding: 12px 24px; font-size: 16px; margin: 10px; border-radius: 6px; text-decoration: none; color: white; }}
+        .btn-on {{ background: #28a745; }}
+        .btn-off {{ background: #dc3545; }}
+        .val {{ font-size: 24px; font-weight: bold; color: #007bff; }}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>IoT Uzel Pico W</h2>
+        <p>Teplota: <span class="val">{teplota} &deg;C</span></p>
+        <p>Atmosfericky tlak: <span class="val">{tlak} hPa</span></p>
+        <p>Stav svetla: <strong>{stav_svetla}</strong></p>
+        <a href="/?svetlo=on" class="btn btn-on">Zapnout svetlo</a>
+        <a href="/?svetlo=off" class="btn btn-off">Vypnout svetlo</a>
+        <p><small><a href="/">Obnovit data</a></small></p>
+    </div>
+</body>
+</html>"""
+
+    # Odeslání HTTP hlavičky a obsahu stránky
+    conn.send('HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n')
+    conn.sendall(html.encode('utf-8'))
+    conn.close()
+```
+
+---
+
+#### Formativní ověření a reflexe (Otázky k obhajobě):
+
+Vyplňte a při ústním hodnocení svými slovy vysvětlete:
+
+1. **Hardware a mezní parametry:**
+   - Proč nemůžeme přímo z pinu `GP15` mikrokontroléru napájet 12V LED pásek nebo 230V lampičku a jakou ochrannou a spínací funkci zde plní reléový modul nebo spínací FET tranzistor?
+     - Vaše vysvětlení: `...`
+
+2. **Princip HTTP komunikace a soketu:**
+   - Co přesně se v síti stane, když v prohlížeči kliknete na tlačítko *Zapnout světlo*? Popište tok dat od odeslání HTTP GET požadavku přes metodu `recv()` v MCU až po odeslání stavového kódu `200 OK`.
+     - Vaše vysvětlení: `...`
+
+3. **Architektura P2P a limity řešení:**
+   - Proč se na tento web server nelze bezpečně připojit z mobilního telefonu přes mobilní data mimo domov/školu a jaká rizika by přineslo otevření portu 80 do veřejného internetu (*Port Forwarding*) bez šifrování HTTPS?
+     - Vaše vysvětlení: `...`
+
+> 📋 **Kritéria formativního hodnocení (sebehodnocení a odborná obhajoba):**
+> - :star: **Funkčnost zapojení a bezpečné ovládání (35 %):** Správné zapojení sběrnice I2C a výstupu na GP15, porozumění proudovým limitům GPIO a nutnosti relé pro výkonové zátěže.
+> - :star: **Kvalita a pochopení MicroPython kódu (35 %):** Schopnost vysvětlit význam síťových funkcí (`wlan.ifconfig`, `socket.bind`, `accept`, zpracování řetězce požadavku).
+> - :star: **Odborná argumentace a pojmosloví (30 %):** Korektní používání termínů (HTTP GET, TCP socket, stavový kód 200, Peer-to-Peer vs. Cloud, galvanické oddělení).
+
+> :key: **Vysvětlení pojmů a odborné zdroje:**
+> - **Peer-to-Peer v IoT:** Přímá komunikace mezi dvěma koncovými uzly (např. klient – server v jedné lokální síti) bez nutnosti centrálního zprostředkujícího serveru na internetu.
+> - **TCP Socket:** Koncový bod obousměrného síťového spojení definovaný kombinací IP adresy a čísla portu (např. `192.168.1.45:80`).
+> - **Galvanické oddělení:** Elektrické rozpojení dvou obvodů (např. citlivé 3,3V logiky MCU a silového obvodu 230 V) pomocí optočlenu nebo cívky relé, které zamezuje průniku nebezpečného napětí.
+>
+> *Bibliografické citace dle ČSN ISO 690:*
+> - Hypertext Transfer Protocol. *Wikipedie: Otevřená encyklopedie* [online]. San Francisco (CA): Wikimedia Foundation, 2024, 2024-09-02 [cit. 2026-09-20]. Dostupné z: https://cs.wikipedia.org/wiki/Hypertext_Transfer_Protocol
+> - Berkeley sockets. *Wikipedia: The Free Encyclopedia* [online]. St. Petersburg (Florida): Wikimedia Foundation, 2024, 2024-07-15 [cit. 2026-09-20]. Dostupné z: https://en.wikipedia.org/wiki/Berkeley_sockets
+
+<details>
+<summary> :bulb: Tip k neblokujícímu provozu web serveru: </summary>
+<p>Volání <code>s.accept()</code> ve výchozím nastavení zablokuje běh celého mikrokontroléru, dokud do prohlížeče nepřijde požadavek. Pokud potřebujete, aby mikrokontrolér mezitím autonomně měřil v čase nebo blikal LED diodou, nastavte neblokující režim pomocí <code>s.settimeout(0.1)</code> a obsluhu požadavku vložte do bloku <code>try - except OSError</code>.</p>
+</details>
+
+:star2: **Bonusová otázka k úloze 5:**
+Proč je z hlediska přenosu dat a zatížení paměti mikrokontroléru vhodnější vytvořit z MCU pouze **REST API** vracející lehký řetězec ve formátu JSON (např. `{"teplota": 22.4}`) a vizuální HTML rozhraní načítat odjinud, než generovat celou HTML stránku přímo v paměti RAM procesoru?
+
+*Vaše odpověď:*
+`...`
 
 
