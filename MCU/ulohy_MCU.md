@@ -10,8 +10,8 @@
 
 *Časová dotace: 15 minut | :bangbang: Klasifikovaná úloha ve stylu průvodce s postupným doplňováním kódu*
 
-> **Použitá platforma** Raspberry Pi Pico W (čip RP2040)/Raspberry Pi Pico W2 (čip RP2350), 
-> **programovací jazyk** MicroPython (pro CircuitPython, Arduino language - C++, případně jiný jazyk je třeba přemigrovat příklad a zvojit vhodný simulátor nebo IDE), 
+> **Použitá platforma** Raspberry Pi Pico W (čip RP2040)/Raspberry Pi Pico 2 W (čip RP2350), 
+> **programovací jazyk** MicroPython (pro CircuitPython, Arduino language - C++, případně jiný jazyk je třeba přemigrovat příklad a zvolit vhodný simulátor nebo IDE), 
 > **webový simulátor**, např. [Wokwi.com](https://wokwi.com/), 
 > nebo **IDE** (např. Thonny...) **a fyzický vývojový kit s potřebnými součástkami**.
 
@@ -70,6 +70,7 @@ button = Pin(14, Pin.IN, Pin.PULL_UP)
 
 BLINK_INTERVAL_MS = 500  # Interval přepnutí stavu LED (500 ms)
 last_blink_time = time.ticks_ms()
+prev_button = 1          # Předchozí stav tlačítka (1 = uvolněno)
 
 while True:
     now = time.ticks_ms()
@@ -80,14 +81,17 @@ while True:
         last_blink_time = ???    # 💡 DOPLŇTE: aktualizace referenčního času
 
     # 2. Okamžitá odezva na stisknutí tlačítka (bez zpoždění):
-    if button.value() == ???:    # 💡 DOPLŇTE: logická úroveň při stisku s pull-up (0 nebo 1)
+    #    Reagujeme jen na změnu stavu, jinak by se text vypisoval po celou dobu stisku.
+    button_state = button.value()
+    if button_state != prev_button and button_state == ???:  # 💡 DOPLŇTE: logická úroveň při stisku s pull-up (0 nebo 1)
         print("Okamžitá detekce stisku bez blokování!")
+    prev_button = button_state
 ```
 
 *Vaše doplnění:*
 - Metoda pro změnu stavu: `led.` `...` `()`
 - Aktualizace referenční proměnné: `last_blink_time =` `...`
-- Testovaná hodnota při sepnutí na zem: `button.value() ==` `...`
+- Testovaná hodnota při sepnutí na zem: `button_state ==` `...`
 
 <details>
 <summary> :bulb: Nápověda v jazyce C++ (Arduino Core): </summary>
@@ -100,7 +104,7 @@ Vyměňte si odkaz na simulátor se sousedním studentem, případně HW (Studen
 | Číslo testu | Testovací scénář testera | Očekávané chování systému | Zjištěný stav testerem | Splněno (OK / Chyba) |
 | :--- | :--- | :--- | :--- | :--- |
 | **T1.1** | Klidový stav bez dotyku tlačítka | LED nepřetržitě pravidelně bliká (perioda 1 s) | `...` | `[ ]` |
-| **T1.2** | Rychlý trojitý klik na tlačítko | Každý stisk vyvolá okamžitý výpis do konzole | `...` | `[ ]` |
+| **T1.2** | Rychlý trojitý klik na tlačítko | Každý stisk vyvolá okamžitý výpis do konzole (kvůli zákmitům i více než jeden, viz úloha 4) | `...` | `[ ]` |
 | **T1.3** | Trvalé držení stisknutého tlačítka | Blikání LED se nesmí zastavit ani zpomalit | `...` | `[ ]` |
 
 > ⚠️ **Častá chyba začátečníků:** Zapomenutí aktualizace proměnné `last_blink_time = now`. V takovém případě podmínka po uplynutí prvního intervalu platí v každém dalším cyklu a LED začne kmitat na frekvenci cyklu smyčky (desítky kHz), což lidské oko vnímá pouze jako trvalý poloviční svit.
@@ -108,7 +112,7 @@ Vyměňte si odkaz na simulátor se sousedním studentem, případně HW (Studen
 > :key: **Vysvětlení pojmů a odborné zdroje:**
 > - **IDE**: (Integrated Development Environment, česky _integrované vývojové prostředí_) je program, který na jednom místě sdružuje všechno, co potřebujete k psaní a nahrávání programů do mikrokontroléru.
 > - **Deterministický běh smyčky (Super-loop architecture):** Mikrokontrolér má jednu nekonečnou smyčku, která pořád dokola dělá totéž: zjistí, co se děje (zmáčkl někdo tlačítko? jaká je teplota?), a podle toho zareaguje. Je to jako hlídač, který neustále obchází budovu a kontroluje jedny dveře za druhými. „**Deterministický**” znamená, že každý průchod smyčkou trvá vždy zhruba stejně dlouho a předem víme, za jak dlouho se na všechno dostane. Aby mikrokontrolér nic nezmeškal (třeba krátký stisk tlačítka), musí být jeden průchod velmi rychlý, jen zlomek milisekundy.
-> - **Přetečení čítače (Timer Wrap-around):** Funkce `time.ticks_diff()` správně ošetřuje aritmetické přetečení hardwarového 30bitového čítače mikrosekund, ke kterému v MicroPythonu dochází přibližně každých 12,4 dne.
+> - **Přetečení čítače (Timer Wrap-around):** Funkce `time.ticks_diff()` správně ošetřuje přetečení hodnoty `ticks_ms()`. Ta má na Pico rozsah 30 bitů a počítá milisekundy, takže přeteče přibližně každých 12,4 dne ($2^{30}$ ms). Mikrosekundová `ticks_us()` přeteče už asi za 17,9 minuty.
 >   *MicroPython documentation: time – time related functions* [online]. 2025 [cit. 2026-10-14]. Dostupné z: https://docs.micropython.org/en/latest/library/time.html
 
 :star2: **Bonusová otázka k úloze 3:**
@@ -119,11 +123,11 @@ Co by se stalo, kdybychom namísto konstrukce `time.ticks_diff(now, last_time) >
 
 ---
 
-### 4. Hardwarové potlačení zákmitů kontaktů (Debouncing) a čítač událostí
+### 4. Softwarové potlačení zákmitů kontaktů (Debouncing) a čítač událostí
 
 *Časová dotace: 15 minut | :bangbang: Klasifikovaná úloha - průvodce s praktickým rozborem mechanických chyb*
 
-> **Průmyslová paralela:** V průmyslových třídicích linkách s indukčními nebo mechanickými koncovými spínači způsobují zákmity kontaktů falešné vícenásobné načtení výrobků, což vede k rozpadu synchronizace taktu dopravníku nebo chybnému vyřazení kusů.
+> **Průmyslová paralela:** V průmyslových třídicích linkách s mechanickými koncovými spínači nebo relé způsobují zákmity kontaktů falešné vícenásobné načtení výrobků, což vede k rozpadu synchronizace taktu dopravníku nebo chybnému vyřazení kusů.
 
 **Cíl úlohy:** Prozkoumat jev mechanických zákmitů (contact bounce), změřit chybovost surového čtení pinu a naprogramovat deterministický softwarový debouncing pomocí časového filtru bez zpoždění odezvy.
 
@@ -135,7 +139,7 @@ Požadovaný signál: 1111111110000000000000000 (čistá sestupná hrana)
 ```
 
 #### Krok 1 – Zkouška surového vstupu bez filtru (4 min)
-Spusťte program, který při každé detekci úrovně log. 0 okamžitě inkrementuje čítač:
+Spusťte program, který při každé detekci sestupné hrany (přechod 1 → 0) okamžitě inkrementuje čítač:
 
 ```python
 # Program BEZ debouncingu
@@ -200,9 +204,12 @@ while True:
 </details>
 
 <details>
-<summary> :sparkles: :bulb: Návrh nápovědy pro MCU a IoT (Debouncing v C++ / Arduino Core): </summary>
-<p>V programování jednočipů v C++ (např. Arduino pro RP2040 nebo ESP32) se stejný časový filtr řeší pomocí <code>millis()</code> bez blokování:</p>
-<pre><code class="language-cpp">if ((millis() - lastDebounceTime) > debounceDelay) {
+<summary> :sparkles: :bulb: Nápověda pro MCU a IoT (Debouncing v C++ / Arduino Core): </summary>
+<p>V programování jednočipů v C++ (např. Arduino pro RP2040 nebo ESP32) se zákmity řeší pomocí <code>millis()</code> bez blokování. Tato varianta se od kroku 2 liší: nový stav přijme, až když se vstup po dobu <code>debounceDelay</code> nezmění:</p>
+<pre><code class="language-cpp">if (reading != lastButtonState) {
+    lastDebounceTime = millis();
+}
+if ((millis() - lastDebounceTime) > debounceDelay) {
     if (reading != buttonState) {
         buttonState = reading;
         if (buttonState == LOW) {
@@ -210,6 +217,7 @@ while True:
         }
     }
 }
+lastButtonState = reading;
 </code></pre>
 <p>Základním pravidlem je neblokovat běh procesoru funkcí <code>delay()</code>, aby systém stíhal další úlohy (např. měření senzorů nebo síťovou komunikaci).</p>
 </details>
@@ -220,7 +228,7 @@ Protokol testera (otestujte spolužákův program):
 | Zkouška  | Akce testera                                              | Očekávaný přírůstek čítače        | Skutečně zaznamenaný přírůstek | Výsledek             |
 | :------- | :-------------------------------------------------------- | :-------------------------------- | :----------------------------- | :------------------- |
 | **T2.1** | 10x pomalý stisk tlačítka                                 | Přesně +10                        | `...`                          | `[ ] OK`<br>`[ ] KO` |
-| **T2.2** | Rychlý "dvojklik" do 20 ms                                | Pouze +1 (druhý zákmyt ignorován) | `...`                          | `[ ] OK`<br>`[ ] KO` |
+| **T2.2** | Nastavení `DEBOUNCE_DELAY_MS = 300` a rychlý dvojklik (do 300 ms) | Pouze +1 (druhý stisk ignorován) | `...`                          | `[ ] OK`<br>`[ ] KO` |
 | **T2.3** | Nastavení neadekvátní filtrace `DEBOUNCE_DELAY_MS = 2000` | Reaguje maximálně 1x za 2 sekundy | `...`                          | `[ ] OK`<br>`[ ] KO` |
 
 > ⚠️ **Častá chyba v zapojení a návrhu:** Použití softwarového debouncingu na bezpečnostních vstupech rychlých optických závor nebo enkodérů otáček motoru. Filtrační zpoždění 30 ms by při frekvenci 1 kHz zcela zlikvidovalo měřený signál! Tam se používá hardwarový RC filtr s Schmittovým klopným obvodem.
@@ -229,7 +237,7 @@ Protokol testera (otestujte spolužákův program):
 > - **Zákmity mechanických kontaktů (Contact Bounce):** Děj způsobený pružností mechanických plíšků kontaktů, kdy dochází k opakovanému rozpojování obvodu s frekvencemi stovek Hz až desítek kHz.
 > - **Mechanické zákmity vs. Vzorkovací frekvence smyčky:** Pokud mikrokontrolér prochází smyčku s periodou desítek mikrosekund, mechanické sepnutí kontaktu (trvající desítky ms) zachytí jako sérii desítek rychlých náběžných a sestupných hran.
 > - **Softwarový debouncing v MicroPythonu:** Princip časového okna (doba necitlivosti). Proměnná `last_debounce_time` drží časové razítko poslední platné změny. Jakákoli další změna nastalá dříve než za nastavený interval `DEBOUNCE_DELAY_MS` (typicky 20–50 ms) je filtrem ignorována.
-> - **Hardwarový debouncing pro mikrokontroléry:** Zapojení dolnofrekvenčního RC článku přímo před GPIO pin (např. rezistor $10\text{ k}\Omega$ a kondenzátor $100\text{ nF}$ s časovou konstantou $\tau = R \cdot C = 1\text{ ms}$). V kombinaci s vnitřním Schmittovým klopným obvodem pinu RP2040 se hrany vyhladí bez jakéhokoliv softwarového zatížení procesoru.
+> - **Hardwarový debouncing pro mikrokontroléry:** Zapojení dolnofrekvenčního RC článku přímo před GPIO pin (např. rezistor $10\text{ k}\Omega$ a kondenzátor $1\ \mu\text{F}$ s časovou konstantou $\tau = R \cdot C = 10\text{ ms}$, srovnatelnou s délkou zákmitů). V kombinaci s vnitřním Schmittovým klopným obvodem pinu RP2040 se hrany vyhladí bez jakéhokoliv softwarového zatížení procesoru.
 >   GANSSLE, Jack. *A Guide to Debouncing* [online]. Baltimore: The Ganssle Group, 2004, rev. 2008 [cit. 2026-10-26]. Dostupné z: http://www.ganssle.com/debouncing.htm
 
 :star2: **Bonusová otázka k úloze 4:**
@@ -253,12 +261,14 @@ Systém má 4 stavy. Doplňte tabulku stavů a logických úrovní na výstupech
 
 | Název stavu | Popis situace na křižovatce | Červená AUTA | Žlutá AUTA | Zelená AUTA | Červená CHODCI | Zelená CHODCI | Doba trvání stavu |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `S_AUTA_VOLNO` | Auta jedou, chodec čeká | `0` | `0` | `1` | `1` | `0` | Min. 5 s nebo do stisku tlačítka |
+| `S_AUTA_VOLNO` | Auta jedou, chodec čeká | `0` | `0` | `1` | `1` | `0` | Min. 5 s a zároveň čeká na stisk tlačítka |
 | `S_AUTA_POZOR` | Příprava aut na zastavení | `...` | `...` | `...` | `...` | `...` | Pevně 2 sekundy |
 | `S_CHODCI_VOLNO` | Auta stojí, chodec přechází | `...` | `...` | `...` | `...` | `...` | Pevně 5 sekund |
 | `S_VYKLIZENI` | Vyklizení přechodu (červená všem) | `1` | `0` | `0` | `1` | `0` | Pevně 2 sekundy |
 
 #### Krok 2 – Implementace neblokujícího stavového automatu (12 min)
+> ⚠️ **Před zapojením:** GPIO14 je v této úloze výstup a tlačítko je na GPIO15, v úlohách 3 a 4 to bylo obráceně. Tlačítko z GPIO14 odpojte, jinak by jeho stisk zkratoval výstup na zem. Každou LED zapojte přes rezistor $220\ \Omega$.
+
 Doplňte chybějící části kódu stavového automatu v MicroPythonu:
 
 ```python
@@ -290,8 +300,9 @@ while True:
     now = time.ticks_ms()
     elapsed = time.ticks_diff(now, state_start_time)
 
-    # Čtení požadavku chodce:
-    if btn_pedal.value() == 0:
+    # Čtení požadavku chodce (během žluté a zelené pro chodce se nepřijímá,
+    # jinak by držené tlačítko vyvolalo druhou zelenou):
+    if btn_pedal.value() == 0 and state in ("S_AUTA_VOLNO", "S_VYKLIZENI"):
         pedestrian_waiting = True
 
     # Vyhodnocení stavů automatu:
@@ -382,7 +393,7 @@ Jak byste stavový automat rozšířili o noční režim, kdy semafor po obdrže
 ```
 
 #### Krok 1 – Hardwarové zapojení sběrnice 1-Wire (4 min)
-Sběrnice Dallas 1-Wire využívá otevřený kolektor (Open-Drain).
+Sběrnice Dallas 1-Wire využívá výstup s otevřeným drainem (Open-Drain).
 1. Připojte senzor DS18B20 k pinu **GPIO28**.
 2. **Kritický krok:** Zapojte pull-up rezistor $4{,}7\text{ k}\Omega$ mezi pin **GPIO28** a napájení **+3,3 V**.
 *Kontrolní otázka:* Co se stane se sběrnicí 1-Wire, pokud rezistor $4{,}7\text{ k}\Omega$ vynecháte?
@@ -411,22 +422,29 @@ alarm_led = machine.Pin(15, machine.Pin.OUT)
 
 TEMP_LIMIT = 28.0           # Kritická teplota ve stupních Celsia
 SAMPLE_INTERVAL_MS = 2000   # Měření každé 2 sekundy
+CONVERT_MS = 750            # Doba AD převodu při 12bitovém rozlišení
 ALARM_PERSIST_MS = 6000     # Teplota musí být překročena nepřetržitě 6 sekund
 
 last_sample_time = time.ticks_ms()
+converting = False          # Probíhá převod v čidle?
 temp_exceeded_start = None  # Čas, kdy teplota poprvé překročila mez
+alarm_active = False        # Poplach už byl vyhlášen?
 
 while True:
     now = time.ticks_ms()
 
-    # Periodické spuštění konverze a čtení:
-    if time.ticks_diff(now, last_sample_time) >= SAMPLE_INTERVAL_MS:
+    # Periodické spuštění konverze (bez čekání):
+    if not converting and time.ticks_diff(now, last_sample_time) >= SAMPLE_INTERVAL_MS:
         # Zahájení měření v čidle:
         ds_sensor.???()                     # 💡 DOPLŇTE: metoda convert_temp()
-        time.sleep_ms(750)                  # Doba AD převodu při 12bitovém rozlišení
+        last_sample_time = now
+        converting = True
+
+    # Čtení výsledku, jakmile je převod hotový:
+    if converting and time.ticks_diff(now, last_sample_time) >= CONVERT_MS:
+        converting = False
         current_temp = ds_sensor.???(roms[0]) # 💡 DOPLŇTE: metoda read_temp()
         print(f"Aktualni teplota: {current_temp:.2f} °C")
-        last_sample_time = now
 
         # Časová analýza alarmu:
         if current_temp > TEMP_LIMIT:
@@ -435,11 +453,13 @@ while True:
                 print("VAROVANI: Teplota prekrocena! Bezi overovaci cas...")
         else:
             temp_exceeded_start = ???       # 💡 DOPLŇTE: reset casovace pri navratu pod mez
+            alarm_active = False
             alarm_led.off()
 
     # Vyhodnocení, zda překročení trvá požadovanou dobu ALARM_PERSIST_MS:
-    if temp_exceeded_start is not None:
+    if temp_exceeded_start is not None and not alarm_active:
         if time.ticks_diff(now, temp_exceeded_start) >= ALARM_PERSIST_MS:
+            alarm_active = True             # Poplach vypíšeme jen jednou
             alarm_led.on()
             print("🚨 POPLACH: Teplota je trvale nad limitem!")
 ```
@@ -454,7 +474,7 @@ while True:
 <p>V mikrokontrolérech a IoT aplikacích se naměřená hodnota neposílá na cloud (MQTT / REST API) při každém záchvěvu. Kód implementuje dva časovače bez blokování smyčky:</p>
 <ol>
   <li><strong>Vzorkovací interval (Sample Interval):</strong> Pravidelné čtení hodnoty každé 2 s funkcí <code>time.ticks_diff(now, last_sample_time)</code>.</li>
-  <li><strong>Časová hystereze (Alarm Persistence):</strong> Proměnná <code>temp_exceeded_start</code> zaznamená první okamžik překročení limitu. Teprve po setrvání nad mezí déle než 6 s se rozsvítí indikační LED a odešle se varovná zpráva (např. MQTT zpráva do Home Assistantu). Pokud teplota klesne dříve, časovač se resetuje na <code>None</code>.</li>
+  <li><strong>Zpožděné vyhlášení alarmu (Alarm Persistence, v PLC blok TON):</strong> Proměnná <code>temp_exceeded_start</code> zaznamená první okamžik překročení limitu. Teprve po setrvání nad mezí déle než 6 s se rozsvítí indikační LED a odešle se varovná zpráva (např. MQTT zpráva do Home Assistantu). Pokud teplota klesne dříve, časovač se resetuje na <code>None</code>.</li>
 </ol>
 </details>
 
@@ -465,17 +485,17 @@ Tester otestuje funkčnost v simulátoru Wokwi (kde lze kliknutím na DS18B20 pl
 | :--------- | :---------------------------------------------------------- | :---------------------------------------------------------- | :-------------- | :------------------- |
 | **T4.1**   | Nastavení teploty na 25 °C                                  | LED alarmu nesvítí                                          | `...`           | `[ ] OK`<br>`[ ] KO` |
 | **T4.2**   | Zvýšení teploty na 32 °C po dobu 3 sekund a návrat na 25 °C | Poplach se nesmí aktivovat (krátkodobý výkyv ignorován)     | `...`           | `[ ] OK`<br>`[ ] KO` |
-| **T4.3**   | Trvalé zvýšení teploty na 32 °C                             | Přesně po 6 sekundách od překročení se rozsvítí červená LED | `...`           | `[ ] OK`<br>`[ ] KO` |
+| **T4.3**   | Trvalé zvýšení teploty na 32 °C                             | 6 sekund po výpisu VAROVANI se rozsvítí červená LED (od změny teploty nejvýše asi o 3 s později kvůli vzorkování a převodu) | `...`           | `[ ] OK`<br>`[ ] KO` |
 
 > :key: **Vysvětlení pojmů a odborné zdroje:**
 > - **Sběrnice 1-Wire:** Průmyslová asynchronní sběrnice vyvinutá firmou Dallas Semiconductor (nyní Analog Devices). Komunikuje po jediném datovém vodiči a zemi, každé zařízení má celosvětově unikátní 64bitové sériové číslo (ROM kód).
 > - **Knihovní moduly `onewire` a `ds18x20`:** V MicroPythonu tvoří dvě vrstvy – `onewire` řídí přesné mikrosekundové časování bitů po sběrnici (bit-banging), zatímco `ds18x20` poskytuje vysokoúrovňové metody pro čtení teplotních datových registrů.
-> - **Topologie sběrnice s otevřeným drainem (Open-Drain):** Pin čidla DS18B20 aktivně stahuje linku pouze k zemi (GND). Logickou úroveň 1 zajišťuje externí pull-up rezistor $4{,}7\text{ k}\Omega$ připojený na 3,3 V. Bez tohoto rezistoru zůstává linka trvale na nulovém napětí a komunikace selže.
-> - **Metoda `.convert_temp()` a doba převodu:** Odesílá všem čidlům příkaz ke spuštění interního převodu. Při 12bitovém rozlišení potřebuje integrovaný Sigma-Delta A/D převodník v senzoru dobu až 750 ms, teprve poté lze číst platná data metodou `.read_temp(rom)`.
+> - **Topologie sběrnice s otevřeným drainem (Open-Drain):** Pin čidla DS18B20 aktivně stahuje linku pouze k zemi (GND). Logickou úroveň 1 zajišťuje externí pull-up rezistor $4{,}7\text{ k}\Omega$ připojený na 3,3 V. MicroPython sice zapíná i vnitřní pull-up pinu, ten je ale slabý (desítky kΩ), takže bez externího rezistoru je komunikace nespolehlivá nebo selže. Simulátor Wokwi tuto závadu neukáže.
+> - **Metoda `.convert_temp()` a doba převodu:** Odesílá všem čidlům příkaz ke spuštění interního převodu. Při 12bitovém rozlišení potřebuje integrovaný A/D převodník v senzoru dobu až 750 ms, teprve poté lze číst platná data metodou `.read_temp(rom)`.
 >   ANALOG DEVICES. *DS18B20: Programmable Resolution 1-Wire Digital Thermometer* [online]. Rev. 6. Norwood (MA): Analog Devices, 2019 [cit. 2026-10-26]. Dostupné z: https://www.analog.com/media/en/technical-documentation/data-sheets/DS18B20.pdf
 
 :star2: **Bonusová otázka k úloze 6:**
-Proč vyžaduje převod teploty v senzoru DS18B20 při maximálním rozlišení 12 bitů dobu až 750 ms, zatímco čtení digitálních dat po sběrnici trvá jen několik milisekund? Jaký fyzikální princip převodníku čip uvnitř využívá?
+Proč vyžaduje převod teploty v senzoru DS18B20 při maximálním rozlišení 12 bitů dobu až 750 ms, zatímco čtení digitálních dat po sběrnici trvá jen řádově milisekundy? Jak se doba převodu změní při rozlišení 9 bitů a co tím ztratíme?
 
 *Vaše odpověď:*
 `...`
@@ -486,7 +506,7 @@ Proč vyžaduje převod teploty v senzoru DS18B20 při maximálním rozlišení 
 
 *Časová dotace: 30–35 minut | :star2: Bonusová výzva pro pokročilé studenty*
 
-V této úloze proměníte mikrokontrolér Raspberry Pi Pico W (nebo Pico 2 W) v samostatný vestavný HTTP webový server. Komunikace probíhá přímo v lokální síti LAN v režimu **Peer-to-Peer** (webový prohlížeč v PC nebo mobilu komunikuje napřímo s IP adresou mikrokontroléru, bez zprostředkovatele či cloudu).
+V této úloze proměníte mikrokontrolér Raspberry Pi Pico W (nebo Pico 2 W) v samostatný vestavný HTTP webový server. Komunikace probíhá přímo v lokální síti LAN jako přímá komunikace **klient–server** (webový prohlížeč v PC nebo mobilu komunikuje napřímo s IP adresou mikrokontroléru, bez zprostředkovatele či cloudu).
 
 #### Zadání úlohy:
 1. Zapojte digitální senzor prostředí po sběrnici I2C a indikační akční člen (LED diodu).
@@ -514,10 +534,10 @@ Propojte moduly s deskou Raspberry Pi Pico W podle následující tabulky:
 | | Katoda LED (-) | Pin 23 / libovolný | `GND` | Zem LED diody |
 
 > :information_source: **Vysvětlení k ovládání reálného světla:**
-> Výstupní GPIO pin mikrokontroléru snese maximální proud přibližně 16 mA při 3,3 V, což stačí pouze na malou indikační LED diodu. Pokud chcete spínat reálné osvětlení (např. 12V LED pásek nebo 230V lampičku), připojuje se pin `GP15` na řídicí vstup `IN` tranzistorového spínače nebo **reléového modulu s optočlenem**. Relé zajistí galvanické oddělení a bezpečně sepne potřebný výkon.
+> Výstupní GPIO pin mikrokontroléru (RP2040) dodá nejvýše 12 mA a všechny piny dohromady nejvýše 50 mA, což stačí pouze na malou indikační LED diodu. Pokud chcete spínat reálné osvětlení (např. 12V LED pásek nebo 230V lampičku), připojuje se pin `GP15` na řídicí vstup `IN` tranzistorového spínače nebo **reléového modulu s optočlenem**. Relé zajistí galvanické oddělení a bezpečně sepne potřebný výkon.
 
 ##### Krok 2: Příprava knihovny senzoru v MicroPythonu
-Pro měření senzorem BMP280 využijte standardní ověřenou knihovnu `bmp280.py` (např. oficiální balíček `micropython-bmp280` dostupný v Thonny přes *Nástroje -> Spravovat balíčky*, případně uložte soubor `bmp280.py` do kořene souborového systému na Pico W).
+Pro měření senzorem BMP280 využijte standardní ověřenou knihovnu `bmp280.py` (komunitní knihovna [micropython-bmp280](https://github.com/dafvid/micropython-bmp280), soubor `bmp280.py` uložte do kořene souborového systému na Pico W). Knihovna předpokládá I2C adresu `0x76`. Má-li váš modul adresu `0x77`, použijte `BMP280(i2c, addr=0x77)`. Senzor BME280 vyžaduje jinou knihovnu. Ve Wokwi BMP280 není, použijte tam BMP180 a jeho knihovnu.
 
 ##### Krok 3: Zdrojový kód webového serveru (`main.py`)
 Nahrajte do mikrokontroléru následující program:
@@ -568,9 +588,17 @@ s.listen(5)
 # 5. Hlavní obslužná smyčka web serveru
 while True:
     conn, addr = s.accept()
-    # Přečtení příchozího HTTP požadavku
-    request = conn.recv(1024).decode('utf-8')
-    
+    # Přečtení příchozího HTTP požadavku. Prohlížeč může otevřít i spojení,
+    # po kterém nic nepošle. Bez časového limitu by na něm server uvázl.
+    conn.settimeout(2)
+    try:
+        request = conn.recv(1024).decode('utf-8')
+    except (OSError, UnicodeError):
+        request = ""
+    if not request:
+        conn.close()
+        continue
+
     # Zpracování URL parametrů z GET požadavku
     if "GET /?svetlo=on" in request:
         led.value(1)
@@ -617,8 +645,11 @@ while True:
 </html>"""
 
     # Odeslání HTTP hlavičky a obsahu stránky
-    conn.send('HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n')
-    conn.sendall(html.encode('utf-8'))
+    try:
+        conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n')
+        conn.sendall(html.encode('utf-8'))
+    except OSError as e:
+        print("Spojeni preruseno:", e)
     conn.close()
 ```
 
@@ -636,17 +667,17 @@ Vyplňte a při ústním hodnocení svými slovy vysvětlete:
    - Co přesně se v síti stane, když v prohlížeči kliknete na tlačítko *Zapnout světlo*? Popište tok dat od odeslání HTTP GET požadavku přes metodu `recv()` v MCU až po odeslání stavového kódu `200 OK`.
      - Vaše vysvětlení: `...`
 
-3. **Architektura P2P a limity řešení:**
+3. **Architektura klient–server a limity řešení:**
    - Proč se na tento web server nelze bezpečně připojit z mobilního telefonu přes mobilní data mimo domov/školu a jaká rizika by přineslo otevření portu 80 do veřejného internetu (*Port Forwarding*) bez šifrování HTTPS?
      - Vaše vysvětlení: `...`
 
 > 📋 **Kritéria formativního hodnocení (sebehodnocení a odborná obhajoba):**
 > - :star: **Funkčnost zapojení a bezpečné ovládání (35 %):** Správné zapojení sběrnice I2C a výstupu na GP15, porozumění proudovým limitům GPIO a nutnosti relé pro výkonové zátěže.
 > - :star: **Kvalita a pochopení MicroPython kódu (35 %):** Schopnost vysvětlit význam síťových funkcí (`wlan.ifconfig`, `socket.bind`, `accept`, zpracování řetězce požadavku).
-> - :star: **Odborná argumentace a pojmosloví (30 %):** Korektní používání termínů (HTTP GET, TCP socket, stavový kód 200, Peer-to-Peer vs. Cloud, galvanické oddělení).
+> - :star: **Odborná argumentace a pojmosloví (30 %):** Korektní používání termínů (HTTP GET, TCP socket, stavový kód 200, klient–server v LAN vs. cloud, galvanické oddělení).
 
 > :key: **Vysvětlení pojmů a odborné zdroje:**
-> - **Peer-to-Peer v IoT:** Přímá komunikace mezi dvěma koncovými uzly (např. klient – server v jedné lokální síti) bez nutnosti centrálního zprostředkujícího serveru na internetu.
+> - **Klient–server v lokální síti:** Přímá komunikace, při níž klient (prohlížeč) posílá požadavky a server (MCU) na ně odpovídá, bez nutnosti zprostředkujícího serveru na internetu.
 > - **TCP Socket:** Koncový bod obousměrného síťového spojení definovaný kombinací IP adresy a čísla portu (např. `192.168.1.45:80`).
 > - **Galvanické oddělení:** Elektrické rozpojení dvou obvodů (např. citlivé 3,3V logiky MCU a silového obvodu 230 V) pomocí optočlenu nebo cívky relé, které zamezuje průniku nebezpečného napětí.
 >
@@ -656,10 +687,10 @@ Vyplňte a při ústním hodnocení svými slovy vysvětlete:
 
 <details>
 <summary> :bulb: Tip k neblokujícímu provozu web serveru: </summary>
-<p>Volání <code>s.accept()</code> ve výchozím nastavení zablokuje běh celého mikrokontroléru, dokud do prohlížeče nepřijde požadavek. Pokud potřebujete, aby mikrokontrolér mezitím autonomně měřil v čase nebo blikal LED diodou, nastavte neblokující režim pomocí <code>s.settimeout(0.1)</code> a obsluhu požadavku vložte do bloku <code>try - except OSError</code>.</p>
+<p>Volání <code>s.accept()</code> ve výchozím nastavení zablokuje běh celého mikrokontroléru, dokud do prohlížeče nepřijde požadavek. Pokud potřebujete, aby mikrokontrolér mezitím autonomně měřil v čase nebo blikal LED diodou, nastavte krátký časový limit pomocí <code>s.settimeout(0.1)</code> (čekání pak trvá nejvýše 0,1 s) a obsluhu požadavku vložte do bloku <code>try - except OSError</code>.</p>
 </details>
 
-:star2: **Bonusová otázka k úloze 5:**
+:star2: **Bonusová otázka k úloze 7:**
 Proč je z hlediska přenosu dat a zatížení paměti mikrokontroléru vhodnější vytvořit z MCU pouze **REST API** vracející lehký řetězec ve formátu JSON (např. `{"teplota": 22.4}`) a vizuální HTML rozhraní načítat odjinud, než generovat celou HTML stránku přímo v paměti RAM procesoru?
 
 *Vaše odpověď:*
