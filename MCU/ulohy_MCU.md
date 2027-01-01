@@ -519,19 +519,14 @@ V této úloze proměníte mikrokontrolér Raspberry Pi Pico W (nebo Pico 2 W) v
 ##### Krok 1: Zapojení hardwaru
 Propojte moduly s deskou Raspberry Pi Pico W podle následující tabulky:
 
-
-
-
-
-
-| Komponenta | Vývod modulu | Pin na Pico W | Označení na desce | Popis funkce |
-| :--- | :--- | :--- | :--- | :--- |
-| **Senzor BMP280** *(teplota, tlak)* / **BME280** *(+ vlhkost)* | `VCC` | Pin 36 | `3V3 (OUT)` | Napájení 3,3 V |
-| | `GND` | Pin 38 | `GND` | Společná zem |
-| | `SDA` | Pin 6 | `GP4` | Datová linka sběrnice I2C0 |
-| | `SCL` | Pin 7 | `GP5` | Hodinová linka sběrnice I2C0 |
-| **Světlo / Indikace** *(výstup)* | Anoda LED (+) | Pin 20 | `GP15` | Spínaný digitální výstup (přes rezistor 220–330 $\Omega$) |
-| | Katoda LED (-) | Pin 23 / libovolný | `GND` | Zem LED diody |
+| Komponenta                                                     | Vývod modulu   | Pin na Pico W      | Označení na desce | Popis funkce                                              |
+| :------------------------------------------------------------- | :------------- | :----------------- | :---------------- | :-------------------------------------------------------- |
+| **Senzor BMP280** *(teplota, tlak)* / **BME280** *(+ vlhkost)* | `VCC`          | Pin 36             | `3V3 (OUT)`       | Napájení 3,3 V                                            |
+|                                                                | `GND`          | Pin 38             | `GND`             | Společná zem                                              |
+|                                                                | `SDA`          | Pin 6              | `GP4`             | Datová linka sběrnice I2C0                                |
+|                                                                | `SCL`          | Pin 7              | `GP5`             | Hodinová linka sběrnice I2C0                              |
+| **Světlo / Indikace** *(výstup)*                               | Anoda LED (+)  | Pin 20             | `GP15`            | Spínaný digitální výstup (přes rezistor 220–330 $\Omega$) |
+|                                                                | Katoda LED (-) | Pin 23 / libovolný | `GND`             | Zem LED diody                                             |
 
 > :information_source: **Vysvětlení k ovládání reálného světla:**
 > Výstupní GPIO pin mikrokontroléru (RP2040) dodá nejvýše 12 mA a všechny piny dohromady nejvýše 50 mA, což stačí pouze na malou indikační LED diodu. Pokud chcete spínat reálné osvětlení (např. 12V LED pásek nebo 230V lampičku), připojuje se pin `GP15` na řídicí vstup `IN` tranzistorového spínače nebo **reléového modulu s optočlenem**. Relé zajistí galvanické oddělení a bezpečně sepne potřebný výkon.
@@ -653,8 +648,6 @@ while True:
     conn.close()
 ```
 
----
-
 #### Formativní ověření a reflexe (Otázky k obhajobě):
 
 Vyplňte a při ústním hodnocení svými slovy vysvětlete:
@@ -670,11 +663,6 @@ Vyplňte a při ústním hodnocení svými slovy vysvětlete:
 3. **Architektura klient–server a limity řešení:**
    - Proč se na tento web server nelze bezpečně připojit z mobilního telefonu přes mobilní data mimo domov/školu a jaká rizika by přineslo otevření portu 80 do veřejného internetu (*Port Forwarding*) bez šifrování HTTPS?
      - Vaše vysvětlení: `...`
-
-> 📋 **Kritéria formativního hodnocení (sebehodnocení a odborná obhajoba):**
-> - :star: **Funkčnost zapojení a bezpečné ovládání (35 %):** Správné zapojení sběrnice I2C a výstupu na GP15, porozumění proudovým limitům GPIO a nutnosti relé pro výkonové zátěže.
-> - :star: **Kvalita a pochopení MicroPython kódu (35 %):** Schopnost vysvětlit význam síťových funkcí (`wlan.ifconfig`, `socket.bind`, `accept`, zpracování řetězce požadavku).
-> - :star: **Odborná argumentace a pojmosloví (30 %):** Korektní používání termínů (HTTP GET, TCP socket, stavový kód 200, klient–server v LAN vs. cloud, galvanické oddělení).
 
 > :key: **Vysvětlení pojmů a odborné zdroje:**
 > - **Klient–server v lokální síti:** Přímá komunikace, při níž klient (prohlížeč) posílá požadavky a server (MCU) na ně odpovídá, bez nutnosti zprostředkujícího serveru na internetu.
